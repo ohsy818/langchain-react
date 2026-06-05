@@ -1,0 +1,10 @@
+{
+    "mcpServers": {
+        "claude-skills": {
+            "url": "http://localhost:8765/mcp"
+        },
+        "computer-use": {
+            "url": "http://localhost:8888/mcp"
+        }
+    }
+}

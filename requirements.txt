@@ -1,0 +1,9 @@
+process-gpt-agent-sdk[sse]
+supabase>=2.0.0
+uvicorn[standard]>=0.32.0
+langchain>=0.3.25
+langchain-anthropic>=0.3.0
+langchain-openai>=0.3.0
+langgraph>=0.2.0
+python-dotenv>=1.0.0
+starlette>=0.41.0
