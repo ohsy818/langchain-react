@@ -15,6 +15,18 @@ from agent import build_agent
 from tools import _current_tenant_id
 
 
+def _extract_json_text(text: str) -> str:
+    import re
+    stripped = text.strip()
+    match = re.search(r"```(?:json)?\s*([\s\S]*?)```", stripped)
+    if match:
+        stripped = match.group(1).strip()
+    try:
+        return json.dumps(json.loads(stripped), ensure_ascii=False)
+    except Exception:
+        return stripped
+
+
 class LangchainReactExecutor:
     def __init__(self, graph):
         self._graph = graph
@@ -57,12 +69,13 @@ class LangchainReactExecutor:
                 user_message = (
                     f"[참고 소스]\n{chr(10).join(source_lines)}\n\n{user_message}"
                 )
-        
+
+        form_id = extras.get("form_id", None)
         form_fields = extras.get("form_fields", {})
-        if form_fields:
+        if form_id and form_fields:
             field_schema = json.dumps(form_fields, ensure_ascii=False)
             example_output = json.dumps(
-                {f["key"]: f"<{f['text']}>" for f in form_fields if "key" in f},
+                {form_id: {f["key"]: f"<{f['text']}>" for f in form_fields if "key" in f}},
                 ensure_ascii=False,
                 indent=2,
             )
@@ -129,7 +142,8 @@ class LangchainReactExecutor:
                                 )
                                 ParseDict({"event_type": "tool_usage_started", "job_id": job_id}, evt.metadata)
                                 await event_queue.enqueue_event(evt)
-                                await streamer.send_json({"type": "tool_start", "tool": tool_name, "id": tc["id"]})
+                                if streamer:
+                                    await streamer.send_json({"type": "tool_start", "tool": tool_name, "id": tc["id"]})
 
                         elif getattr(msg, "type", None) == "tool":
                             tool_name = getattr(msg, "name", "")
@@ -148,7 +162,8 @@ class LangchainReactExecutor:
                             )
                             ParseDict({"event_type": "tool_usage_finished", "job_id": job_id}, evt.metadata)
                             await event_queue.enqueue_event(evt)
-                            await streamer.send_json({"type": "tool_end", "tool": tool_name, "output": msg.content})
+                            if streamer:
+                                await streamer.send_json({"type": "tool_end", "tool": tool_name, "output": msg.content})
 
                         elif getattr(msg, "type", None) == "ai":
                             content = msg.content
@@ -212,7 +227,7 @@ class LangchainReactExecutor:
                 task_id=task_id,
                 context_id=context_id,
                 state=TaskState.TASK_STATE_COMPLETED,
-                text=full_response,
+                text=_extract_json_text(full_response) if form_id else full_response,
             )
             ParseDict({
                 "event_type": "task_completed",
